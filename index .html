@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-title" content="質押終端">
+    <meta name="application-name" content="質押終端">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#050505">
+    <title>質押資產管理終端 v48.0 (雙軌並行版)</title>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Share+Tech+Mono&display=swap');
+
+        :root {
+            --bg-color: #050505; --panel-bg: rgba(10, 15, 20, 0.9);
+            --cyan: #00ffff; --magenta: #ff00ff; --yellow: #ffff00; --green: #00ff00; --red: #ff3333;
+            --text-main: #e0e0e0;
+            --font-mono: 'Share Tech Mono', "Microsoft JhengHei", monospace;
+            --font-tech: 'Orbitron', "Microsoft JhengHei", sans-serif;
+            --sab: env(safe-area-inset-bottom); --sat: env(safe-area-inset-top);
+        }
+
+        body {
+            background-color: var(--bg-color); color: var(--text-main); font-family: var(--font-mono);
+            padding: 20px; margin: 0; overscroll-behavior-y: none;
+            padding-top: calc(20px + var(--sat)); padding-bottom: calc(40px + var(--sab));
+            background-image: linear-gradient(0deg, transparent 24%, rgba(0, 255, 255, 0.03) 25%, rgba(0, 255, 255, 0.03) 26%, transparent 27%, transparent 74%, rgba(0, 255, 255, 0.03) 75%, rgba(0, 255, 255, 0.03) 76%, transparent 77%, transparent), linear-gradient(90deg, transparent 24%, rgba(0, 255, 255, 0.03) 25%, rgba(0, 255, 255, 0.03) 26%, transparent 27%, transparent 74%, rgba(0, 255, 255, 0.03) 75%, rgba(0, 255, 255, 0.03) 76%, transparent 77%, transparent);
+            background-size: 40px 40px;
+        }
+
+        body::after { content: ""; display: block; position: fixed; top: 0; left: 0; bottom: 0; right: 0; background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%); background-size: 100% 4px; z-index: -1; pointer-events: none; opacity: 0.6; }
+
+        #lockScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #020202; z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; display: none; backdrop-filter: blur(10px); }
+        .lock-box { background: rgba(10, 0, 10, 0.95); padding: 30px; border: 2px solid var(--red); box-shadow: 0 0 20px rgba(255, 51, 51, 0.5); text-align: center; width: 85%; max-width: 350px; }
+        .lock-box h2 { color: var(--red); font-family: var(--font-tech); margin-top: 0; text-shadow: 0 0 10px var(--red); font-size: 24px;}
+        .lock-box input { background: #000; border: 1px solid var(--red); color: var(--yellow); font-size: 32px; text-align: center; letter-spacing: 5px; padding: 15px; margin: 20px 0; width: 100%; box-sizing: border-box; -webkit-text-security: disc; inputmode: numeric; }
+        .lock-box button { background: rgba(255, 51, 51, 0.2); color: var(--red); border: 1px solid var(--red); width: 100%; font-size: 18px; padding: 15px; font-family: var(--font-tech);}
+
+        .container { max-width: 1000px; margin: 0 auto; display: grid; gap: 35px; position: relative; z-index: 1;}
+        .header-area { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; border-bottom: 1px solid #222; padding-bottom: 15px;}
+        .header-title-set { display: flex; align-items: center; gap: 10px; }
+        .app-logo-svg { width: 36px; height: 36px; fill: var(--cyan); filter: drop-shadow(0 0 5px var(--cyan)); }
+        .header-area h2 { color: var(--cyan); font-family: var(--font-tech); text-shadow: 0 0 10px var(--cyan); margin: 0; font-size: 26px; letter-spacing: 1px;}
+        .controls-group { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end;}
+        
+        .panel { background: var(--panel-bg); padding: 25px; border: 1px solid var(--cyan); box-shadow: 0 0 10px rgba(0, 255, 255, 0.2); position: relative; margin-top: 10px;}
+        .panel.predict { border-color: var(--magenta); box-shadow: 0 0 10px rgba(255, 0, 255, 0.2); }
+        .panel::before { content: attr(data-title); position: absolute; top: -14px; left: 15px; background: var(--bg-color); color: var(--cyan); padding: 0 10px; font-family: var(--font-tech); font-weight: bold; font-size: 16px; text-shadow: 0 0 5px var(--cyan); }
+        .panel.predict::before { color: var(--magenta); text-shadow: 0 0 5px var(--magenta); }
+
+        .dashboard { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; text-align: center; }
+        .stat-box { background: rgba(0, 0, 0, 0.7); padding: 15px; border: 1px dashed #333; position: relative;}
+        .stat-box.highlight { border-color: var(--magenta); box-shadow: 0 0 10px rgba(255,0,255,0.1); }
+        .stat-box.warning { border-color: var(--red); box-shadow: 0 0 15px rgba(255,51,51,0.3); animation: pulse 2s infinite; }
+        
+        .box-inventory { grid-column: span 2; }
+        .box-netcash { grid-column: 1 / -1; }
+
+        .stat-title { color: #aaa; font-size: 14px; margin-bottom: 6px; font-weight: bold; }
+        .stat-value { color: var(--yellow); font-size: 24px; font-weight: bold; text-shadow: 0 0 5px var(--yellow); }
+        .stat-value.safe { color: var(--green); text-shadow: 0 0 5px var(--green); }
+        .stat-value.danger { color: var(--red); text-shadow: 0 0 5px var(--red); }
+        .stat-value.info { color: var(--cyan); text-shadow: 0 0 5px var(--cyan); }
+        .stat-list { font-size: 16px; color: #fff; text-align: left; max-height: 250px; overflow-y: auto; line-height: 1.6; padding: 5px 10px;}
+        
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,51,51,0.4); } 70% { box-shadow: 0 0 0 10px rgba(255,51,51,0); } 100% { box-shadow: 0 0 0 0 rgba(255,51,51,0); } }
+
+        .input-group { display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px;}
+        .input-item { flex: 1; min-width: 100%; box-sizing: border-box;}
+        label { display: block; color: var(--cyan); font-size: 15px; margin-bottom: 6px; font-weight: bold;}
+        .predict label { color: var(--magenta); }
+        input, select { width: 100%; padding: 15px; background: rgba(0,0,0,0.8); border: 1px solid #333; color: #fff; font-family: var(--font-mono); font-size: 18px; box-sizing: border-box; border-radius: 0; -webkit-appearance: none; }
+        input:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 10px rgba(0, 255, 255, 0.3); }
+        .predict input:focus { border-color: var(--magenta); box-shadow: 0 0 10px rgba(255, 0, 255, 0.3); }
+        ::placeholder { color: #666; font-size: 16px; }
+
+        button { background: rgba(0, 255, 255, 0.1); color: var(--cyan); border: 1px solid var(--cyan); padding: 15px; font-family: var(--font-tech); font-size: 18px; cursor: pointer; transition: all 0.2s; font-weight: bold; letter-spacing: 1px; width: 100%; }
+        button:hover { background: var(--cyan); color: #000; }
+        .btn-predict { background: rgba(255, 0, 255, 0.1); color: var(--magenta); border-color: var(--magenta); margin-top: 10px; font-size: 20px; padding: 18px;}
+        .btn-predict:hover { background: var(--magenta); color: #000; box-shadow: 0 0 20px var(--magenta); }
+        .btn-danger { color: var(--red); border-color: var(--red); background: transparent; padding: 6px 10px; font-size: 14px; width: auto; font-family: var(--font-mono);}
+        
+        .btn-update { color: var(--green); border-color: var(--green); padding: 8px 14px; font-size: 14px; width: auto; flex: none; background: transparent;}
+        .btn-update:hover { background: var(--green); color: #000; box-shadow: 0 0 15px var(--green); }
+        .btn-lock { color: var(--yellow); border-color: var(--yellow); padding: 8px 14px; font-size: 14px; width: auto; flex: none; background: transparent;}
+        .btn-lock:hover { background: var(--yellow); color: #000; box-shadow: 0 0 15px var(--yellow); }
+        .btn-backup { color: var(--green); border-color: var(--green); padding: 8px 14px; font-size: 14px; width: auto; flex: none; background: transparent;}
+        .btn-backup:hover { background: var(--green); color: #000; box-shadow: 0 0 15px var(--green); }
+        .btn-reset { color: var(--magenta); border-color: var(--magenta); padding: 8px 14px; font-size: 14px; width: auto; flex: none; background: transparent;}
+        .btn-reset:hover { background: var(--magenta); color: #000; box-shadow: 0 0 15px var(--magenta); }
+
+        .target-progress-box { background: rgba(0,0,0,0.6); padding: 15px; margin-bottom: 12px; border: 1px solid #222; }
+        .target-header { display: flex; justify-content: space-between; align-items: center; font-size: 16px; margin-bottom: 10px; gap: 5px;}
+        .target-name { color: var(--cyan); font-weight: bold; font-family: var(--font-tech); }
+        .target-bar-bg { background: #111; height: 18px; position: relative; overflow: hidden; border: 1px solid #333; }
+        .target-bar-fill { height: 100%; background: var(--cyan); width: 0%; transition: width 0.6s ease; box-shadow: 0 0 10px var(--cyan); }
+        .target-bar-fill.done { background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+        .table-responsive { width: 100%; overflow-x: auto; margin-top: 15px; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; font-size: 16px; background: rgba(0,0,0,0.5); min-width: 500px; }
+        th, td { border: 1px solid #222; padding: 12px 8px; text-align: center; }
+        th { background: rgba(0, 255, 255, 0.05); color: var(--cyan); font-family: var(--font-tech); white-space: nowrap; font-size: 15px;}
+        .log-table th { background: rgba(255, 0, 255, 0.05); color: var(--magenta); }
+
+        .hidden { display: none !important; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px;}
+        .cyber-hr { border: 0; border-top: 1px dashed #333; margin: 25px 0; }
+        .msg { text-align: center; font-family: var(--font-tech); margin-top: 25px; font-size: 20px; line-height: 1.6; padding: 15px;}
+        .target-card { background: rgba(255, 0, 255, 0.03); padding: 15px; border: 1px solid #222; margin-bottom: 10px; display: block; font-size: 15px; }
+        
+        @media (min-width: 600px) {
+            body { padding: 40px; padding-bottom: 60px; }
+            .panel { padding: 30px; padding-top: 35px; margin-top: 15px;}
+            .dashboard { grid-template-columns: repeat(4, 1fr); gap: 20px; }
+            .box-inventory { grid-column: span 2; grid-row: span 2; }
+            .stat-list { max-height: 320px; }
+            .input-item { min-width: 160px; flex: 1; }
+            .input-group { flex-direction: row; }
+            button { width: auto; }
+            .btn-predict { width: 100%; }
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #111; }
+        ::-webkit-scrollbar-thumb { background: var(--cyan); border-radius: 4px;}
+    </style>
+</head>
+<body>
+
+<div id="lockScreen">
+    <div class="lock-box">
+        <svg class="app-logo-svg" style="width:60px; height:60px; margin-bottom:20px;" viewBox="0 0 512 512"><path d="M371.6,108S140.4,108,140.4,108Y360.3S371.6,360.3,371.6,360.3V108Z" fill="none" stroke="%2300ffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M256,108V60M256,452V404M108,256H60M452,256H404" fill="none" stroke="%2300ffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M190,190l36,36m130,130l36,36M190,322l36-36m130-130l36-36" fill="none" stroke="%2300ffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="256" r="32" fill="%2300ffff"/></svg>
+        <h2>// LOCKED</h2>
+        <input type="password" id="unlockPin" placeholder="PIN" onkeypress="handleLockEnter(event)">
+        <button onclick="unlockSystem()">AUTHENTICATE</button>
+    </div>
+</div>
+
+<div class="container" id="appContainer">
+    <div class="header-area">
+        <div class="header-title-set">
+            <svg class="app-logo-svg" viewBox="0 0 512 512"><path d="M371.6,108S140.4,108,140.4,108Y360.3S371.6,360.3,371.6,360.3V108Z" fill="none" stroke="%2300ffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M256,108V60M256,452V404M108,256H60M452,256H404" fill="none" stroke="%2300ffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M190,190l36,36m130,130l36,36M190,322l36-36m130-130l36-36" fill="none" stroke="%2300ffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="256" r="32" fill="%2300ffff"/></svg>
+            <h2>質押資產管理終端 <span id="appModeBadge" style="font-size:14px; color:#aaa;">(單機模式)</span></h2>
+        </div>
+        <div class="controls-group">
+            <button class="btn-backup" id="btnCloudSetup" onclick="setupCloudSync()">☁️ 綁定雲端</button>
+            <button class="btn-reset" onclick="restoreDefaults()">🔄 刪除紀錄</button>
+            <button class="btn-backup" onclick="exportData()">💾 匯出備份</button>
+            <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
+            <button class="btn-backup" onclick="triggerImport()">📂 匯入還原</button>
+            <button class="btn-lock" id="btnToggleLock" onclick="toggleLockSetting()">🔓 安全鎖</button>
+            <button class="btn-lock hidden" id="btnManualLock" onclick="manualLock()">🔒 鎖定</button>
+            <button class="btn-update" id="btnTopSync" onclick="manualSync()">🔄 更新市價</button>
+        </div>
+    </div>
+
+    <div class="panel" data-title="【一】風控矩陣與總覽">
+        <div class="dashboard">
+            <div class="stat-box box-inventory">
+                <div class="stat-title">📦 庫存總覽與現價追蹤</div>
+                <div class="stat-list" id="dispSharesList">尚無資料</div>
+            </div>
+            <div class="stat-box warning" id="boxDropTolerance" style="border-width: 2px;">
+                <div class="stat-title" style="color:var(--red);">🚨 距離斷頭跌幅</div>
+                <div class="stat-value safe" id="dispDropTolerance" style="font-size: 30px;">100%</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-title">🛡️ 綜合維持率</div>
+                <div class="stat-value safe" id="dispMargin">安全</div>
+            </div>
+
+            <div class="stat-box">
+                <div class="stat-title">💎 綜合總市值</div>
+                <div class="stat-value" id="dispTotalValue">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-title">🔒 已質押市值</div>
+                <div class="stat-value info" id="dispPledgedValue">0</div>
+            </div>
+            
+            <div class="stat-box">
+                <div class="stat-title">📉 帳戶總借款</div>
+                <div class="stat-value danger" id="dispLoan">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-title">🔓 剩餘可借總額</div>
+                <div class="stat-value info" id="dispAvailable">0</div>
+            </div>
+
+            <div class="stat-box">
+                <div class="stat-title">💵 預估年領股息</div>
+                <div class="stat-value info" id="dispDividend">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-title" id="titleInterest">🔥 預估每期利息</div>
+                <div class="stat-value danger" id="dispInterestExp">0</div>
+            </div>
+            
+            <div class="stat-box highlight box-netcash">
+                <div class="stat-title">📈 每年淨現金流 (NTD)</div>
+                <div class="stat-value" id="dispNetCash" style="font-size: 30px;">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel" data-title="【二】系統環境設定">
+        <p style="color:#aaa; font-size:14px; margin-top:0; margin-bottom: 20px;">全系統的計算基準，設定完成後系統將自動記憶。</p>
+        <div class="input-group" style="margin-bottom: 0;">
+            <div class="input-item">
+                <label style="color:var(--yellow);">🏦 全局質押年利率 (%)</label>
+                <input type="number" id="globalInterest" value="2.5" step="0.1" onchange="calculateDashboard()" style="color:var(--yellow); font-weight:bold;">
+            </div>
+            <div class="input-item">
+                <label style="color:var(--yellow);">🗓️ 繳息結算週期</label>
+                <select id="interestCycle" onchange="calculateDashboard()" style="border-color:var(--yellow); color:var(--yellow); font-weight:bold;">
+                    <option value="1">年繳 (每年扣息)</option>
+                    <option value="2">半年繳 (每半年扣息)</option>
+                </select>
+            </div>
+            <div class="input-item">
+                <label style="color:var(--yellow);">💵 實際每期扣款 (元)</label>
+                <input type="number" id="manualInterest" placeholder="選填: 填入將覆蓋預估值" onchange="calculateDashboard()" style="border-color:var(--yellow); color:var(--yellow); font-weight:bold;" inputmode="numeric">
+            </div>
+            <div class="input-item">
+                <label style="color:var(--red);">🚨 券商斷頭維持率 (%)</label>
+                <input type="number" id="minMargin" value="130" step="1" onchange="calculateDashboard()" style="color:var(--red); font-weight:bold;">
+            </div>
+        </div>
+    </div>
+
+    <div class="panel" data-title="【三】標的資產建檔">
+        <label style="color:#aaa; font-size:15px; margin-bottom: 10px; display:block;">▼ 買入全新標的前，請先在此登記參數</label>
+        <div class="input-group">
+            <div class="input-item"><label>代號</label><input type="text" id="regSymbol" placeholder="如: 0050"></div>
+            <div class="input-item"><label>年殖利率(%)</label><input type="number" id="regYield" placeholder="如: 3.5" step="0.1" inputmode="decimal"></div>
+            <div class="input-item"><label>可借成數(%)</label><input type="number" id="regRatio" placeholder="如: 60" step="1" inputmode="numeric"></div>
+            <div class="input-item"><button id="btnRegAsset" onclick="registerAssetAndSync()">儲存標的</button></div>
+        </div>
+        <div class="table-responsive">
+            <table class="asset-table">
+                <thead><tr><th>標的</th><th>即時市價</th><th>年殖利率</th><th>成數</th><th>操作</th></tr></thead>
+                <tbody id="assetTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel" style="border-color:var(--cyan);" data-title="【四】交易帳本中樞">
+        <label style="color:#aaa; margin-bottom: 12px; font-size:15px;">▼ 執行買賣與質押設定</label>
+        <div class="input-group">
+            <div class="input-item">
+                <label style="color:var(--cyan);">動作類型</label>
+                <select id="actionType" onchange="toggleSymbolSelect()" style="border-color:var(--cyan);">
+                    <optgroup label="資產買賣">
+                        <option value="buy_share">💰 買入整張 (輸入張數)</option>
+                        <option value="buy_frac">🪙 買入零股 (輸入股數)</option>
+                    </optgroup>
+                    <optgroup label="質押控制 (不花錢，僅設定狀態)">
+                        <option value="pledge">🔒 匯入質押 (輸入張數)</option>
+                        <option value="unpledge">🔓 解除質押 (輸入張數)</option>
+                    </optgroup>
+                    <optgroup label="資金借貸">
+                        <option value="borrow">📉 帳戶借款 (輸入台幣金額)</option>
+                        <option value="repay">📈 帳戶還款 (輸入台幣金額)</option>
+                    </optgroup>
+                </select>
+            </div>
+            
+            <div class="input-item" id="symbolSelectGroup">
+                <label style="color:var(--cyan);">操作標的</label>
+                <input type="text" id="actionSymbol" list="registeredSymbols" placeholder="輸入代號" style="border-color:var(--cyan); text-transform: uppercase;">
+                <datalist id="registeredSymbols"></datalist>
+            </div>
+            
+            <div class="input-item">
+                <label style="color:var(--cyan);">數量/金額</label>
+                <input type="number" id="actionAmount" placeholder="如: 2 / 500" style="border-color:var(--cyan);" inputmode="decimal">
+            </div>
+            <div class="input-item" id="priceInputGroup">
+                <label style="color:var(--cyan);">成交單價</label>
+                <input type="number" id="actionPrice" placeholder="如: 150.5" style="border-color:var(--cyan);" inputmode="decimal">
+            </div>
+            <div class="input-item"><button onclick="addRecord()">寫入帳本</button></div>
+        </div>
+
+        <hr class="cyber-hr" style="border-color:var(--cyan);">
+        <div class="flex-between">
+            <span style="color:var(--cyan); font-size:15px; font-weight: bold;">[ 帳戶歷史交易日誌 ]</span>
+            <button class="btn-danger" onclick="clearAllRecords()">清空日誌</button>
+        </div>
+        <div class="table-responsive">
+            <table class="asset-table">
+                <thead><tr><th>日期</th><th>動作</th><th>標的</th><th>數量/金額</th><th>操作</th></tr></thead>
+                <tbody id="recordTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel predict" data-title="【五】目標追蹤與沙盒推演">
+        <label style="color:#aaa; margin-bottom: 12px; font-size:15px; display:block; border-bottom: 1px dashed #333; padding-bottom:10px;">
+            ▼ 第一部分：目標進度追蹤
+        </label>
+        <div class="input-group" style="background:rgba(0,255,255,0.03); padding:15px; border:1px solid #222;">
+            <div class="input-item"><label>追蹤標的代號</label><input type="text" id="progSymbol" placeholder="如: 0050"></div>
+            <div class="input-item"><label>設定目標張數</label><input type="number" id="progTarget" placeholder="如: 100" step="1" inputmode="numeric"></div>
+            <div class="input-item"><button onclick="addProgressTarget()">加入追蹤</button></div>
+        </div>
+        <div id="progressBarsContainer" style="margin-top: 20px; margin-bottom: 30px;"></div>
+
+        <label style="color:#aaa; margin-bottom: 12px; font-size:15px; display:block; border-bottom: 1px dashed #333; padding-bottom:10px; padding-top:10px;">
+            ▼ 第二部分：未來沙盒模擬引擎
+        </label>
+        <p style="color:var(--text-main); font-size:14px; margin-top:0; line-height: 1.6; margin-bottom: 20px;">
+            <b style="color:var(--magenta);">🚀 獨立沙盒：</b>以<span style="color:var(--cyan);">「🌱 初始張數」</span>重新推演。<br>
+            <span style="color:var(--yellow);">💡 若把每年加碼投入本金留空，系統會自動反推 10 年達標必備本金！</span>
+        </p>
+
+        <div class="input-group" style="margin-bottom: 15px; border-bottom: 1px dashed #555; padding-bottom: 20px;">
+            <div class="input-item">
+                <label style="color:var(--cyan); font-size:15px;">⚙️ 買入後的策略</label>
+                <select id="simStrategy" onchange="toggleSimStrategy()" style="border-color:var(--cyan); color:var(--cyan); font-weight:bold;">
+                    <option value="auto">🔥 自動質押借款 (加速)</option>
+                    <option value="none">🛡️ 純領息不質押 (穩健)</option>
+                </select>
+            </div>
+            <div class="input-item" id="simSafeMarginGroup">
+                <label style="color:var(--green); font-size:15px;">🛡️ 期望維持率 (%)</label>
+                <input type="number" id="simSafeMargin" value="200" step="10" style="border-color:var(--green); color:var(--green); font-weight:bold;" inputmode="numeric">
+            </div>
+            <div class="input-item" id="simBatchGroup">
+                <label style="color:var(--magenta); font-size:15px;">📦 批次質押張數</label>
+                <input type="number" id="simBatchSize" value="5" step="1" style="border-color:var(--magenta); color:var(--magenta); font-weight:bold;" inputmode="numeric">
+            </div>
+        </div>
+
+        <div class="input-group" style="margin-bottom: 20px; border-bottom: 1px dashed #555; padding-bottom: 20px;">
+            <div class="input-item">
+                <label style="color:var(--yellow); font-size:15px;">💰 每年加碼投入本金 (綜合預算)</label>
+                <input type="number" id="simAnnualCash" placeholder="若留空，系統自動反推 10 年達標本金" step="1000" style="border-color:var(--yellow); color:var(--yellow); font-weight:bold;" inputmode="numeric">
+            </div>
+        </div>
+
+        <div class="input-group" style="background:rgba(255,0,255,0.03); padding:15px; border:1px solid #222; border-bottom:none;">
+            <div class="input-item"><label>標的代號</label><input type="text" id="sim_sym" placeholder="如: 00878"></div>
+            <div class="input-item"><label>預估股價</label><input type="number" id="sim_p" placeholder="如: 23" step="0.1" inputmode="decimal"></div>
+            <div class="input-item"><label>年殖利率(%)</label><input type="number" id="sim_y" placeholder="如: 6" step="0.1" inputmode="decimal"></div>
+            <div class="input-item"><label>成數(%)</label><input type="number" id="sim_r" placeholder="如: 60" step="1" inputmode="numeric"></div>
+        </div>
+        <div class="input-group" style="background:rgba(255,0,255,0.03); padding:15px; border:1px solid #222; border-top:none; padding-top:0;">
+            <div class="input-item"><label>🌱 初始張數 (起點)</label><input type="number" id="sim_i" placeholder="如: 10" step="1" style="color:var(--cyan); font-weight:bold;" inputmode="numeric"></div>
+            <div class="input-item"><label>🏁 目標張數 (終點)</label><input type="number" id="sim_t" placeholder="如: 100" step="1" style="color:var(--yellow); font-weight:bold;" inputmode="numeric"></div>
+            <div class="input-item"><button onclick="addSimTarget()" style="background:rgba(255,0,255,0.2); color:var(--magenta); border-color:var(--magenta);">加入清單</button></div>
+        </div>
+
+        <div id="simTargetUIList" style="margin-bottom: 20px; margin-top: 15px;"></div>
+        <button class="btn-predict" onclick="runSimulation()">啟動資金水位演算模擬 // EXECUTE</button>
+        <div id="simResult" class="table-responsive"></div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // ⚙️ 雙軌並行核心：動態取得綁定資料庫
+    // ==========================================
+    const STORAGE_KEY = "cyberV48_";
+    let JSONBIN_ID = localStorage.getItem('UserBinId') || "";
+    let JSONBIN_KEY = localStorage.getItem('UserBinKey') || "";
+    let isCloudMode = (JSONBIN_ID.length > 5 && JSONBIN_KEY.length > 10);
+    
+    // FinMind API 永久 Token
+    const API_TOKEN = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJkYXRlIjoiMjAyNi0wMy0yNSAwMjoyMTozMSIsInVzZXJfaWQiOiJlbmpvaTc3MDgyNiIsImVtYWlsIjoiZGFubnl0c2FpNjY2QGdtYWlsLmNvbSIsImlwIjoiMTA2LjEuMjI0LjI0MSJ9.isonZR358obfkIcKN4Dj6sulVeBuRJT5VHrm5SapqCs";
+
+    let cloudData = {};
+    let isSaving = false;
+    let sysPin = null;
+    let assets = {};
+    let records = [];
+    let simTargets = [];
+    let progTargets = [];
+    let currentHoldingsExact = {};
+
+    // 🚀 動態儲存引擎 (雲端優先，無雲端則純本地)
+    const save = (key, data) => {
+        cloudData[key] = data;
+        // 永遠備份一份在本地，當作快取防呆
+        localStorage.setItem(`${STORAGE_KEY}${key}`, JSON.stringify(data));
+
+        if(!isCloudMode) return; // 朋友用的單機模式，就只存本地，不往上送
+
+        if(isSaving) return;
+        isSaving = true;
+        
+        setTimeout(() => {
+            fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_ID}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-Master-Key': JSONBIN_KEY },
+                body: JSON.stringify(cloudData)
+            }).then(() => { isSaving = false; })
+              .catch(e => { console.error("雲端同步失敗:", e); isSaving = false; });
+        }, 1000); 
+    };
+
+    // 🌟 設定雲端連線介面
+    function setupCloudSync() {
+        let id = prompt("【雲端同步設定】\n請輸入你的 JSONBin 的 BIN_ID：\n(若要取消雲端切回單機，請直接清空並按確定)", JSONBIN_ID);
+        if (id !== null) {
+            if(id.trim() === "") {
+                localStorage.removeItem('UserBinId');
+                localStorage.removeItem('UserBinKey');
+                alert("✅ 已解除雲端綁定，切換回單機模式！");
+                location.reload();
+                return;
+            }
+            let key = prompt("請輸入 JSONBin 的 X-Master-Key：", JSONBIN_KEY);
+            if (key !== null && key.trim() !== "") {
+                localStorage.setItem('UserBinId', id.trim());
+                localStorage.setItem('UserBinKey', key.trim());
+                alert("✅ 設定已儲存！系統即將重新載入啟動雲端同步。");
+                location.reload();
+            }
+        }
+    }
+
+    // 🚀 系統啟動初始化 (判斷單機 or 雲端)
+    async function initApp() {
+        let badge = document.getElementById('appModeBadge');
+        let btnCloud = document.getElementById('btnCloudSetup');
+
+        if (isCloudMode) {
+            badge.innerHTML = `<span style="color:var(--magenta); text-shadow: 0 0 5px var(--magenta);">[ 雲端同步中 ]</span>`;
+            btnCloud.innerText = "⚙️ 雲端設定";
+            btnCloud.style.color = "var(--magenta)";
+            btnCloud.style.borderColor = "var(--magenta)";
+            document.getElementById('dispSharesList').innerHTML = "<span style='color:var(--cyan);'>🔄 連線至雲端資料庫中，請稍候...</span>";
+            
+            try {
+                let res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_ID}/latest`, {
+                    headers: { 'X-Master-Key': JSONBIN_KEY }, cache: 'no-store'
+                });
+                if (res.ok) {
+                    let json = await res.json();
+                    cloudData = json.record || {};
+                } else {
+                    alert("❌ 雲端資料庫連線失敗，請點擊右上角「雲端設定」檢查金鑰。");
+                    isCloudMode = false;
+                }
+            } catch(e) {
+                alert("❌ 網路異常，無法讀取雲端資料。降級為單機快取模式。");
+                isCloudMode = false;
+            }
+        } 
+        
+        // 單機模式 或 雲端連線失敗時，讀取本地 Storage
+        if (!isCloudMode || Object.keys(cloudData).length === 0) {
+            if(!isCloudMode) badge.innerHTML = `<span style="color:#aaa;">( 單機展示模式 )</span>`;
+            cloudData.Assets = JSON.parse(localStorage.getItem(`${STORAGE_KEY}Assets`) || localStorage.getItem('cyberV46Assets') || '{}');
+            cloudData.Records = JSON.parse(localStorage.getItem(`${STORAGE_KEY}Records`) || localStorage.getItem('cyberV46Records') || '[]');
+            cloudData.SimTargets = JSON.parse(localStorage.getItem(`${STORAGE_KEY}SimTargets`) || localStorage.getItem('cyberV46SimTargets') || '[]');
+            cloudData.ProgTargets = JSON.parse(localStorage.getItem(`${STORAGE_KEY}ProgTargets`) || localStorage.getItem('cyberV46ProgTargets') || '[]');
+            cloudData.Pin = localStorage.getItem(`${STORAGE_KEY}Pin`) || localStorage.getItem('cyberV46Pin');
+            cloudData.GlobalInterest = localStorage.getItem(`${STORAGE_KEY}GlobalInterest`) || localStorage.getItem('cyberV46GlobalInterest');
+            cloudData.MinMargin = localStorage.getItem(`${STORAGE_KEY}MinMargin`) || localStorage.getItem('cyberV46MinMargin');
+            cloudData.SimStrategy = localStorage.getItem(`${STORAGE_KEY}SimStrategy`) || localStorage.getItem('cyberV46SimStrategy');
+            cloudData.SimSafeMargin = localStorage.getItem(`${STORAGE_KEY}SimSafeMargin`) || localStorage.getItem('cyberV46SimSafeMargin');
+            cloudData.SimBatchSize = localStorage.getItem(`${STORAGE_KEY}SimBatchSize`) || localStorage.getItem('cyberV46SimBatchSize');
+            cloudData.InterestCycle = localStorage.getItem(`${STORAGE_KEY}InterestCycle`) || localStorage.getItem('cyberV46InterestCycle');
+            cloudData.ManualInterest = localStorage.getItem(`${STORAGE_KEY}ManualInterest`) || localStorage.getItem('cyberV46ManualInterest');
+            cloudData.SimAnnualCash = localStorage.getItem(`${STORAGE_KEY}SimAnnualCash`) || localStorage.getItem('cyberV46SimAnnualCash');
+            
+            // 如果剛綁定雲端但雲端是空的，就把本地資料傳上去
+            if(isCloudMode) {
+                save('Init', 'Ready');
+                alert("✅ 已自動將本機資料推送至你的雲端資料庫！");
+            }
+        }
+
+        assets = cloudData.Assets || {};
+        records = cloudData.Records || [];
+        simTargets = cloudData.SimTargets || [];
+        progTargets = cloudData.ProgTargets || [];
+        sysPin = cloudData.Pin || null;
+
+        if(cloudData.GlobalInterest) document.getElementById('globalInterest').value = cloudData.GlobalInterest;
+        if(cloudData.MinMargin) document.getElementById('minMargin').value = cloudData.MinMargin;
+        if(cloudData.SimStrategy) document.getElementById('simStrategy').value = cloudData.SimStrategy;
+        if(cloudData.SimSafeMargin) document.getElementById('simSafeMargin').value = cloudData.SimSafeMargin;
+        if(cloudData.SimBatchSize) document.getElementById('simBatchSize').value = cloudData.SimBatchSize;
+        if(cloudData.InterestCycle) document.getElementById('interestCycle').value = cloudData.InterestCycle;
+        if(cloudData.ManualInterest) document.getElementById('manualInterest').value = cloudData.ManualInterest;
+        if(cloudData.SimAnnualCash) {
+            let storedCash = parseFloat(cloudData.SimAnnualCash);
+            if (storedCash > 0) document.getElementById('simAnnualCash').value = storedCash;
+        }
+
+        checkLockStatus(); refreshUI(); refreshSimUI(); toggleSimStrategy();
+        fetchGoogleSheetDirect(true);
+    }
+
+    // ==== 以下皆為報價與運算邏輯，無需更動 ====
+    async function fetchGoogleSheetDirect(isSilent = false) {
+        let successCount = 0;
+        let syms = Object.keys(assets);
+        if (syms.length === 0) {
+            document.getElementById('dispSharesList').innerHTML = "<span style='color:#aaa;'>尚未買入任何標的</span>";
+            return;
+        }
+
+        let d = new Date(); d.setDate(d.getDate() - 15);
+        let startDate = d.toISOString().split('T')[0];
+
+        try {
+            await Promise.all(syms.map(async (sym) => {
+                let cleanSym = sym.replace('.TW', '').replace('.TWO', '').trim();
+                let urlWithToken = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${cleanSym}&start_date=${startDate}&token=${API_TOKEN}`;
+                let urlNoToken = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${cleanSym}&start_date=${startDate}`;
+                let proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(urlNoToken)}`;
+
+                let json = null;
+                try { let res = await fetch(urlWithToken, { cache: 'no-store' }); if (res.ok) json = await res.json(); } catch(e) {}
+                if (!json || json.status !== 200) { try { let res = await fetch(urlNoToken, { cache: 'no-store' }); if (res.ok) json = await res.json(); } catch(e) {} }
+                if (!json || json.status !== 200) { try { let res = await fetch(proxyUrl, { cache: 'no-store' }); if (res.ok) json = await res.json(); } catch(e) {} }
+
+                if (json && json.status === 200 && json.msg === "success" && json.data && json.data.length > 0) {
+                    let price = parseFloat(json.data[json.data.length - 1].close);
+                    if (!isNaN(price) && price > 0) { assets[sym].price = price; successCount++; }
+                }
+            }));
+        } catch(e) { console.error("API 總體執行異常:", e); }
+
+        if (successCount > 0) {
+            save('Assets', assets); refreshUI();
+            let missingSyms = syms.filter(sym => assets[sym].price <= 0);
+            if (missingSyms.length > 0 && !isSilent) promptManualPrice(missingSyms);
+        } else {
+            if (!isSilent) {
+                alert("❌ 開源 API 連線失敗！\n系統已啟動手動備援機制。");
+                promptManualPrice(syms.filter(sym => assets[sym].price <= 0));
+            }
+        }
+    }
+
+    async function manualSync() {
+        const btn = document.getElementById('btnTopSync');
+        let originalText = btn.innerText; btn.innerText = "⏳ 同步中..."; btn.disabled = true;
+        await fetchGoogleSheetDirect(false);
+        btn.innerText = originalText; btn.disabled = false;
+    }
+
+    function promptManualPrice(syms) {
+        if(syms.length === 0) return;
+        for(let sym of syms) {
+            let p = parseFloat(prompt(`⚠️ 雲端無法取得 [${sym}] 報價。\n請手動輸入目前市價 (元)：`));
+            if(!isNaN(p) && p > 0) assets[sym].price = p;
+        }
+        save('Assets', assets); refreshUI();
+    }
+
+    async function registerAssetAndSync() {
+        let sym = document.getElementById('regSymbol').value.trim().toUpperCase();
+        let y = parseFloat(document.getElementById('regYield').value);
+        let r = parseFloat(document.getElementById('regRatio').value);
+        if(!sym || isNaN(y) || isNaN(r)) return alert("請完整填寫代號、年殖利率與成數！");
+
+        assets[sym] = { price: assets[sym] ? assets[sym].price : 0, yield: y, ratio: r }; 
+        save('Assets', assets); refreshUI();
+        ['regSymbol','regYield','regRatio'].forEach(id => document.getElementById(id).value = '');
+        
+        const btn = document.getElementById('btnRegAsset');
+        let originalText = btn.innerText; btn.innerText = "⏳ 同步中..."; btn.disabled = true;
+        await fetchGoogleSheetDirect(true); 
+        btn.innerText = originalText; btn.disabled = false;
+    }
+
+    function restoreDefaults() {
+        if(confirm("⚠️ 警告：這將清除目前模式下的所有資料！\n\n確定清空嗎？")) {
+            cloudData = { "init": "ok" };
+            localStorage.clear(); // 清空本地
+            if(isCloudMode) {
+                fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_ID}`, {
+                    method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Master-Key': JSONBIN_KEY }, body: JSON.stringify(cloudData)
+                }).then(() => { alert("✅ 系統已恢復初始淨空狀態！"); location.reload(); });
+            } else {
+                alert("✅ 單機資料已清空！"); location.reload();
+            }
+        }
+    }
+
+    function exportData() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(cloudData));
+        const a = document.createElement('a'); a.setAttribute("href", dataStr);
+        a.setAttribute("download", `質押備份_${new Date().toISOString().slice(0,10).replace(/-/g,"")}.json`);
+        document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    const triggerImport = () => document.getElementById('importFile').click();
+    function importData(event) {
+        const file = event.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try { 
+                cloudData = JSON.parse(e.target.result); 
+                // 強制覆蓋本地端防呆
+                ['Assets', 'Records', 'SimTargets', 'ProgTargets', 'Pin', 'GlobalInterest', 'MinMargin', 'SimStrategy', 'SimSafeMargin', 'SimBatchSize', 'InterestCycle', 'ManualInterest', 'SimAnnualCash'].forEach(k => {
+                    if(cloudData[k]) localStorage.setItem(`${STORAGE_KEY}${k}`, JSON.stringify(cloudData[k]));
+                });
+
+                if(isCloudMode) {
+                    fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_ID}`, {
+                        method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Master-Key': JSONBIN_KEY }, body: JSON.stringify(cloudData)
+                    }).then(() => { alert("✅ 還原成功！即將重新載入。"); location.reload(); });
+                } else {
+                    alert("✅ 單機還原成功！"); location.reload();
+                }
+            } catch (err) { alert("❌ 檔案錯誤！"); }
+        }; reader.readAsText(file);
+    }
+    
+    function checkLockStatus() {
+        if(sysPin) { document.getElementById('appContainer').classList.add('hidden'); document.getElementById('lockScreen').style.display = 'flex'; document.getElementById('btnToggleLock').innerText = "🔑 變更鎖"; document.getElementById('btnManualLock').classList.remove('hidden'); setTimeout(() => document.getElementById('unlockPin').focus(), 200); } 
+        else { document.getElementById('appContainer').classList.remove('hidden'); document.getElementById('lockScreen').style.display = 'none'; document.getElementById('btnToggleLock').innerText = "🔓 安全鎖"; document.getElementById('btnManualLock').classList.add('hidden'); }
+    }
+    function handleLockEnter(e) { if(e.key === 'Enter') unlockSystem(); }
+    function unlockSystem() { if(document.getElementById('unlockPin').value === sysPin) { document.getElementById('lockScreen').style.display = 'none'; document.getElementById('appContainer').classList.remove('hidden'); document.getElementById('unlockPin').value = ''; } else { alert("⚠️ 密碼錯誤！"); document.getElementById('unlockPin').value = ''; } }
+    const manualLock = () => { if(sysPin) location.reload(); };
+    function toggleLockSetting() {
+        if(sysPin) { if(prompt("輸入舊密碼：") === sysPin) { sysPin = null; save('Pin', null); alert("✅ 已解除！"); checkLockStatus(); } else alert("❌ 錯誤！"); } 
+        else { let p = prompt("設定新密碼："); if(p) { sysPin = p.trim(); save('Pin', sysPin); alert("✅ 設定完成！"); checkLockStatus(); } }
+    }
+
+    function toggleSimStrategy() {
+        let strat = document.getElementById('simStrategy').value;
+        if(strat === 'auto') { document.getElementById('simSafeMarginGroup').classList.remove('hidden'); document.getElementById('simBatchGroup').classList.remove('hidden'); } 
+        else { document.getElementById('simSafeMarginGroup').classList.add('hidden'); document.getElementById('simBatchGroup').classList.add('hidden'); }
+    }
+
+    const deleteAsset = (sym) => { if(confirm(`刪除 ${sym}？`)) { delete assets[sym]; save('Assets', assets); refreshUI(); } };
+
+    function addProgressTarget() {
+        let sym = document.getElementById('progSymbol').value.trim().toUpperCase(), t = parseFloat(document.getElementById('progTarget').value);
+        if(!sym || isNaN(t) || t <= 0) return alert("輸入錯誤！");
+        let idx = progTargets.findIndex(i => i.symbol === sym);
+        if(idx >= 0) progTargets[idx].target = t; else progTargets.push({ symbol: sym, target: t });
+        save('ProgTargets', progTargets); renderProgressBars();
+        ['progSymbol','progTarget'].forEach(id => document.getElementById(id).value = '');
+    }
+    const removeProgressTarget = (idx) => { progTargets.splice(idx, 1); save('ProgTargets', progTargets); renderProgressBars(); };
+
+    function renderProgressBars() {
+        let container = document.getElementById('progressBarsContainer');
+        container.innerHTML = progTargets.length ? '' : "<span style='color:#555; font-size:14px;'>尚未設定追蹤目標。</span>";
+        progTargets.forEach((t, idx) => {
+            let cur = (currentHoldingsExact[t.symbol] && currentHoldingsExact[t.symbol].total) ? currentHoldingsExact[t.symbol].total : 0;
+            let pct = Math.min((cur / t.target) * 100, 100), isDone = pct >= 100;
+            container.innerHTML += `<div class="target-progress-box"><div class="target-header"><span class="target-name">[${t.symbol}]</span><span style="color:${isDone?'var(--green)':'var(--yellow)'}; font-size:15px;">${cur.toFixed(2)} / ${t.target} 張 (${pct.toFixed(1)}%) <button class="btn-danger" onclick="removeProgressTarget(${idx})">X</button></span></div><div class="target-bar-bg"><div class="target-bar-fill ${isDone?'done':''}" style="width: ${pct}%"></div></div></div>`;
+        });
+    }
+
+    function addSimTarget() {
+        let sym = document.getElementById('sim_sym').value.trim().toUpperCase();
+        let p = parseFloat(document.getElementById('sim_p').value);
+        let y = parseFloat(document.getElementById('sim_y').value);
+        let r = parseFloat(document.getElementById('sim_r').value);
+        let i = parseFloat(document.getElementById('sim_i').value) || 0; 
+        let t = parseFloat(document.getElementById('sim_t').value);
+        
+        if(!sym || isNaN(p) || isNaN(y) || isNaN(r) || isNaN(t)) return alert("參數不完整！");
+        let idx = simTargets.findIndex(item => item.symbol === sym);
+        if(idx >= 0) simTargets[idx] = { symbol: sym, price: p, yield: y, ratio: r, initial: i, target: t }; 
+        else simTargets.push({ symbol: sym, price: p, yield: y, ratio: r, initial: i, target: t });
+        
+        save('SimTargets', simTargets); refreshSimUI();
+        ['sim_sym','sim_p','sim_y','sim_r','sim_i','sim_t'].forEach(id => document.getElementById(id).value = '');
+    }
+    const removeSimTarget = (idx) => { simTargets.splice(idx, 1); save('SimTargets', simTargets); refreshSimUI(); };
+    
+    function refreshSimUI() {
+        let container = document.getElementById('simTargetUIList');
+        container.innerHTML = simTargets.length ? '' : "<span style='color:#555; font-size:14px;'>清單空。</span>";
+        simTargets.forEach((t, idx) => { 
+            let targetVal = t.target * 1000 * t.price;
+            let targetLoan = targetVal * (t.ratio / 100);
+            let targetCash = targetVal - targetLoan;
+            
+            container.innerHTML += `
+            <div class="target-card" style="display:block;">
+                <div class="flex-between">
+                    <div>
+                        <span style="color:var(--magenta); font-weight:bold; font-size:18px;">[${t.symbol}]</span>
+                        <span style="font-size:14px; margin-left:5px;">$${t.price} / ${t.yield}% / 借${t.ratio}%</span>
+                    </div>
+                    <div><button class="btn-danger" onclick="removeSimTarget(${idx})">X 刪除</button></div>
+                </div>
+                <div style="margin-top:10px; font-size:15px; color:#aaa; line-height:1.6;">🌱 起點: <b style="color:var(--cyan);">${t.initial || 0}</b> 張 ➡️ 🏁 目標: <b style="color:var(--yellow);">${t.target}</b> 張</div>
+                <div style="margin-top:8px; font-size:13px; color:#777; border-top:1px dashed #333; padding-top:8px;">💡 直購所需市值：<b style="color:#ddd;">$${Math.round(targetVal).toLocaleString()}</b><br>➔ 若極限質押，需本金 <b style="color:var(--green);">$${Math.round(targetCash).toLocaleString()}</b> ＋ 借款 <b style="color:var(--red);">$${Math.round(targetLoan).toLocaleString()}</b></div>
+            </div>`; 
+        });
+    }
+
+    function toggleSymbolSelect() {
+        let type = document.getElementById('actionType').value;
+        let grp = document.getElementById('symbolSelectGroup');
+        let priceGrp = document.getElementById('priceInputGroup');
+        if(['borrow','repay'].includes(type)) { grp.classList.add('hidden'); priceGrp.classList.add('hidden'); } 
+        else if (['pledge','unpledge'].includes(type)) { grp.classList.remove('hidden'); priceGrp.classList.add('hidden'); } 
+        else { grp.classList.remove('hidden'); priceGrp.classList.remove('hidden'); }
+    }
+
+    function addRecord() {
+        let type = document.getElementById('actionType').value, amt = parseFloat(document.getElementById('actionAmount').value);
+        let sym = document.getElementById('actionSymbol').value.trim().toUpperCase();
+        let price = parseFloat(document.getElementById('actionPrice').value);
+        
+        if(isNaN(amt) || amt <= 0) return alert("數量/金額錯誤！");
+        if(['buy_share','buy_frac','pledge','unpledge'].includes(type) && !sym) return alert("請輸入或選擇操作標的！");
+        if(['buy_share','buy_frac'].includes(type) && (isNaN(price) || price <= 0)) return alert("請輸入正確的成交單價！");
+
+        let rec = { id: Date.now(), date: new Date().toISOString().slice(0,10), type: type, symbol: ['borrow','repay'].includes(type) ? '帳戶' : sym, amount: amt };
+        if(['buy_share','buy_frac'].includes(type)) rec.price = price;
+
+        records.push(rec); save('Records', records); 
+        document.getElementById('actionAmount').value = ""; document.getElementById('actionPrice').value = ""; refreshUI();
+    }
+    
+    const deleteRecord = (id) => { if(confirm("刪除此紀錄？")) { records = records.filter(r => r.id !== id); save('Records', records); refreshUI(); } };
+    const clearAllRecords = () => { if(confirm("清空帳本？")) { records = []; save('Records', records); refreshUI(); } };
+    const getActionName = (t) => ({buy_share:'買整張',buy_frac:'買零股',pledge:'🔒押入',unpledge:'🔓解押',borrow:'借款',repay:'還款'}[t]);
+
+    function calculateDashboard() { 
+        let cycle = parseInt(document.getElementById('interestCycle').value) || 1;
+        let manualInterest = document.getElementById('manualInterest').value;
+        save('InterestCycle', cycle); save('ManualInterest', manualInterest);
+        refreshUI(); 
+    }
+
+    function refreshUI() {
+        let rate = parseFloat(document.getElementById('globalInterest').value) || 0; save('GlobalInterest', rate); rate = rate/100;
+        let minMargin = parseFloat(document.getElementById('minMargin').value) || 130; save('MinMargin', minMargin);
+        let cycle = parseInt(document.getElementById('interestCycle').value) || 1; 
+        
+        let manualIntInput = document.getElementById('manualInterest').value;
+        let manualInt = parseFloat(manualIntInput); let isManualInt = !isNaN(manualInt) && manualInt > 0;
+
+        let tbodyA = document.getElementById('assetTableBody'); let dataList = document.getElementById('registeredSymbols');
+        tbodyA.innerHTML = dataList.innerHTML = "";
+        
+        Object.keys(assets).forEach(sym => {
+            let a = assets[sym];
+            let priceText = a.price > 0 ? `$${a.price}` : "<span style='color:#777; font-size:13px;'>讀取中</span>";
+            tbodyA.innerHTML += `<tr><td style="color:var(--cyan);font-weight:bold;">${sym}</td><td>${priceText}</td><td>${a.yield}%</td><td>${a.ratio}%</td><td><button class="btn-danger" onclick="deleteAsset('${sym}')">刪</button></td></tr>`;
+            dataList.innerHTML += `<option value="${sym}">`;
+        });
+
+        let holdings = {}, loan = 0;
+        records.forEach(r => {
+            if(['buy_share','buy_frac','pledge','unpledge'].includes(r.type)) { if(!holdings[r.symbol]) holdings[r.symbol] = { total: 0, pledged: 0, totalCost: 0 }; }
+            let p = r.price || (assets[r.symbol] ? assets[r.symbol].price : 0);
+
+            if(r.type === 'buy_share') { holdings[r.symbol].total += r.amount; holdings[r.symbol].totalCost += (r.amount * 1000 * p); }
+            if(r.type === 'buy_frac') { holdings[r.symbol].total += r.amount / 1000; holdings[r.symbol].totalCost += (r.amount * p); }
+            if(r.type === 'pledge') holdings[r.symbol].pledged += r.amount;
+            if(r.type === 'unpledge') holdings[r.symbol].pledged -= r.amount;
+            if(r.type === 'borrow') loan += r.amount; if(r.type === 'repay') loan -= r.amount;
+        });
+
+        for(let sym in holdings) {
+            if(holdings[sym].pledged > holdings[sym].total) holdings[sym].pledged = holdings[sym].total;
+            if(holdings[sym].pledged < 0) holdings[sym].pledged = 0;
+        }
+        currentHoldingsExact = holdings;
+
+        let totalValue = 0, pledgedValue = 0, unpledgedValue = 0, totalAvailable = 0, totalDividend = 0, invH = "";
+        Object.keys(holdings).forEach(sym => {
+            let h = holdings[sym]; if(h.total <= 0) return;
+            let avgPrice = (h.totalCost / (h.total * 1000));
+            let avgPriceDisplay = isNaN(avgPrice) || avgPrice <= 0 ? "N/A" : avgPrice.toFixed(2);
+            let curPriceDisplay = (assets[sym] && assets[sym].price > 0) ? assets[sym].price.toFixed(2) : "讀取中";
+            
+            let pnlHtml = "";
+            if(!isNaN(avgPrice) && avgPrice > 0 && assets[sym] && assets[sym].price > 0) {
+                let pnl = ((assets[sym].price - avgPrice) / avgPrice) * 100;
+                let pnlColor = pnl >= 0 ? "var(--red)" : "var(--green)"; let pnlSign = pnl >= 0 ? "+" : "";
+                pnlHtml = `<span style="color:${pnlColor}; font-size:14px; margin-left:8px; font-weight:bold;">(${pnlSign}${pnl.toFixed(2)}%)</span>`;
+            }
+
+            invH += `
+            <div style="margin-bottom:12px; border-bottom:1px solid #333; padding-bottom:10px; text-align:left;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:6px;">
+                    <b style="font-size:20px; color:var(--cyan);">${sym}</b>
+                    <span><span style="color:#aaa; font-size:13px;">市價:</span> <b style="color:var(--yellow); font-size:18px;">$${curPriceDisplay}</b>${pnlHtml}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:14px;">
+                    <span style="color:#aaa;">均價: $${avgPriceDisplay}</span>
+                    <span><span style="color:#ddd;">總 ${h.total.toFixed(2)}張</span> / <span style="color:var(--magenta);">押 ${h.pledged.toFixed(2)}張</span></span>
+                </div>
+            </div>`;
+            
+            if(assets[sym]) { 
+                let vTotal = h.total * 1000 * assets[sym].price, vPledge = h.pledged * 1000 * assets[sym].price;
+                totalValue += vTotal; pledgedValue += vPledge; unpledgedValue += (vTotal - vPledge);
+                totalDividend += vTotal * (assets[sym].yield / 100); totalAvailable += vPledge * (assets[sym].ratio / 100); 
+            }
+        });
+
+        let expI_annual_estimated = loan * rate;
+        let expI_period_estimated = expI_annual_estimated / cycle;
+        let displayPeriodInt = isManualInt ? manualInt : expI_period_estimated;
+        let displayAnnualInt = isManualInt ? manualInt * cycle : expI_annual_estimated;
+
+        let remainA = Math.max(totalAvailable - loan, 0); let netC = totalDividend - displayAnnualInt; 
+        let margin = loan > 0 ? (pledgedValue / loan) * 100 : 0;
+        let dropTolerance = 100;
+        if(loan > 0 && pledgedValue > 0) {
+            let callValue = loan * (minMargin / 100); dropTolerance = ((pledgedValue - callValue) / pledgedValue) * 100;
+        }
+
+        let titleInt = document.getElementById('titleInterest'); let dispIntExp = document.getElementById('dispInterestExp'); let cycleText = cycle === 2 ? '半年' : '全年';
+        if (isManualInt) { titleInt.innerHTML = `🎯 實際每期扣款 (${cycleText})`; titleInt.style.color = "var(--green)"; dispIntExp.className = "stat-value"; dispIntExp.style.color = "var(--yellow)"; dispIntExp.style.textShadow = "0 0 5px var(--yellow)"; } 
+        else { titleInt.innerHTML = `🔥 預估每期利息 (${cycleText})`; titleInt.style.color = "#aaa"; dispIntExp.className = "stat-value danger"; dispIntExp.style.color = ""; dispIntExp.style.textShadow = ""; }
+
+        document.getElementById('dispSharesList').innerHTML = invH || "<span style='color:#aaa;'>尚未買入任何標的</span>";
+        document.getElementById('dispTotalValue').innerText = Math.round(totalValue).toLocaleString();
+        document.getElementById('dispPledgedValue').innerText = Math.round(pledgedValue).toLocaleString();
+        document.getElementById('dispLoan').innerText = Math.round(loan).toLocaleString();
+        document.getElementById('dispAvailable').innerText = Math.round(remainA).toLocaleString();
+        document.getElementById('dispDividend').innerText = Math.round(totalDividend).toLocaleString();
+        dispIntExp.innerText = Math.round(displayPeriodInt).toLocaleString(); 
+        
+        let netCElem = document.getElementById('dispNetCash'); netCElem.innerText = (netC>=0?'+':'')+Math.round(netC).toLocaleString(); netCElem.className = `stat-value ${netC>0?'safe':(netC<0?'danger':'')}`;
+        
+        let marElem = document.getElementById('dispMargin');
+        if(loan<=0) { marElem.innerText="安全"; marElem.className="stat-value safe"; } 
+        else { marElem.innerText=Math.round(margin)+"%"; marElem.className=`stat-value ${margin<minMargin+10?'danger':(margin<160?'':'safe')}`; }
+
+        let dropElem = document.getElementById('dispDropTolerance'); let boxDrop = document.getElementById('boxDropTolerance');
+        if(loan<=0) { dropElem.innerText = "無風險"; dropElem.className="stat-value safe"; boxDrop.className="stat-box"; }
+        else {
+            dropElem.innerText = dropTolerance.toFixed(1) + "%";
+            if(dropTolerance < 10) { dropElem.className="stat-value danger"; boxDrop.className="stat-box warning"; } 
+            else if(dropTolerance < 20) { dropElem.className="stat-value"; dropElem.style.color="var(--yellow)"; boxDrop.className="stat-box highlight"; }
+            else { dropElem.className="stat-value safe"; boxDrop.className="stat-box"; }
+        }
+
+        let tbodyR = document.getElementById('recordTable'); tbodyR.innerHTML = "";
+        [...records].reverse().forEach(r => {
+            let unit = r.type === 'buy_share' ? '張' : r.type === 'buy_frac' ? '股' : (['pledge','unpledge'].includes(r.type)?'張':'元');
+            let color = ['borrow','repay'].includes(r.type)?'var(--yellow)':(['pledge','unpledge'].includes(r.type)?'var(--magenta)':'var(--cyan)');
+            let amtDisplay = `${r.amount.toLocaleString()} ${unit}`;
+            if(r.price && ['buy_share','buy_frac'].includes(r.type)) amtDisplay += `<br><span style="color:#888; font-size:13px;">@ $${r.price}</span>`;
+            tbodyR.innerHTML += `<tr><td>${r.date.slice(5)}</td><td style="color:${color};font-weight:bold;">${getActionName(r.type)}</td><td style="font-weight:bold;">${r.symbol}</td><td>${amtDisplay}</td><td><button class="btn-danger" style="padding:4px 8px;" onclick="deleteRecord(${r.id})">刪</button></td></tr>`;
+        });
+        renderProgressBars();
+    }
+
+    function runSimulation() {
+        if(!simTargets.length) return alert("⚠️ 請先加入至少一檔目標清單！");
+        let rate = (parseFloat(document.getElementById('globalInterest').value) || 0) / 100;
+        let strategy = document.getElementById('simStrategy').value;
+        let safeMargin = parseFloat(document.getElementById('simSafeMargin').value) || 200;
+        let batchSize = parseFloat(document.getElementById('simBatchSize').value) || 1; 
+        
+        save('SimStrategy', strategy); save('SimSafeMargin', safeMargin); save('SimBatchSize', batchSize);
+        
+        let fAssets = JSON.parse(JSON.stringify(assets)); simTargets.forEach(t => fAssets[t.symbol] = t);
+        let inputCash = document.getElementById('simAnnualCash').value.trim();
+        let isAutoMode = inputCash === "" || parseFloat(inputCash) <= 0;
+        let targetYears = 10; 
+
+        const runCoreSim = (annualCash, maxYears) => {
+            let sHold = {}; simTargets.forEach(t => { sHold[t.symbol] = t.initial || 0; });
+            let sLoan = 0; let y = 0;
+            let checkDone = () => simTargets.every(t => (sHold[t.symbol] || 0) >= t.target);
+            
+            while (!checkDone() && y < maxYears) {
+                y++; 
+                let totalD = 0; Object.keys(sHold).forEach(s => { if(fAssets[s]) totalD += (sHold[s] * 1000 * fAssets[s].price) * ((fAssets[s].yield || 0) / 100); });
+                let netCash = totalD - (sLoan * rate) + annualCash;
+                let active = simTargets.filter(t => (sHold[t.symbol] || 0) < t.target);
+                
+                if(netCash > 0 && active.length) { 
+                    let cPer = netCash / active.length; active.forEach(t => sHold[t.symbol] = (sHold[t.symbol] || 0) + (cPer / (fAssets[t.symbol].price * 1000))); 
+                }
+                
+                if (strategy === 'auto') {
+                    let totalA = 0; let totalPledgedV = 0; 
+                    Object.keys(sHold).forEach(s => { 
+                        if(fAssets[s]) {
+                            let pShares = Math.floor((sHold[s] || 0) / batchSize) * batchSize;
+                            let v = pShares * 1000 * fAssets[s].price; totalPledgedV += v; totalA += v * (fAssets[s].ratio / 100); 
+                        }
+                    });
+                    
+                    let userMaxLoan = totalPledgedV > 0 ? (totalPledgedV / (safeMargin / 100)) : 0;
+                    let maxBorrow = Math.min(totalA, userMaxLoan); let availB = maxBorrow - sLoan; 
+                    
+                    active = simTargets.filter(t => (sHold[t.symbol] || 0) < t.target);
+                    if(availB > 0 && active.length) { 
+                        let bPer = availB / active.length; active.forEach(t => sHold[t.symbol] = (sHold[t.symbol] || 0) + (bPer / (fAssets[t.symbol].price * 1000))); sLoan += availB; 
+                    }
+                }
+            }
+            return { years: y, sHold, sLoan };
+        };
+
+        let finalCash = parseFloat(inputCash) || 0;
+        if (isAutoMode) {
+            let low = 0, high = 50000000, best = high;
+            for(let i=0; i < 50; i++) {
+                let mid = (low + high) / 2; let res = runCoreSim(mid, targetYears);
+                if(res.years <= targetYears) { best = mid; high = mid; } else { low = mid; }
+            }
+            finalCash = Math.ceil(best / 1000) * 1000;
+            document.getElementById('simAnnualCash').value = finalCash; save('SimAnnualCash', finalCash);
+        } else { save('SimAnnualCash', finalCash); }
+        
+        let sHold = {}; simTargets.forEach(t => { sHold[t.symbol] = t.initial || 0; });
+        let sLoan = 0, years = 0, totalExtraCash = 0;
+        let resultHTML = "<table class='asset-table'><tr><th>年度</th><th>累積數量</th><th>總借款</th><th>維持率</th></tr>";
+        
+        const isAllDone = () => simTargets.every(t => (sHold[t.symbol] || 0) >= t.target);
+        if(isAllDone()) { document.getElementById('simResult').innerHTML = "<h3 class='msg' style='color:var(--green);'>✅ 初始張數已達標！不需任何推演。</h3>"; return; }
+
+        while (!isAllDone() && years < 50) {
+            years++; 
+            let totalD = 0; Object.keys(sHold).forEach(s => { if(fAssets[s]) totalD += (sHold[s] * 1000 * fAssets[s].price) * ((fAssets[s].yield || 0) / 100); });
+            let netCash = totalD - (sLoan * rate) + finalCash; totalExtraCash += finalCash;
+
+            let active = simTargets.filter(t => (sHold[t.symbol] || 0) < t.target);
+            if(netCash > 0 && active.length) { 
+                let cPer = netCash / active.length; active.forEach(t => sHold[t.symbol] = (sHold[t.symbol] || 0) + (cPer / (fAssets[t.symbol].price * 1000))); 
+            }
+            
+            if (strategy === 'auto') {
+                let totalA = 0; let totalPledgedV = 0;
+                Object.keys(sHold).forEach(s => { 
+                    if(fAssets[s]) {
+                        let pShares = Math.floor((sHold[s] || 0) / batchSize) * batchSize;
+                        let v = pShares * 1000 * fAssets[s].price; totalPledgedV += v; totalA += v * (fAssets[s].ratio / 100); 
+                    }
+                });
+                
+                let userMaxLoan = totalPledgedV > 0 ? (totalPledgedV / (safeMargin / 100)) : 0;
+                let maxBorrow = Math.min(totalA, userMaxLoan); let availB = maxBorrow - sLoan; 
+                
+                active = simTargets.filter(t => (sHold[t.symbol] || 0) < t.target);
+                if(availB > 0 && active.length) { 
+                    let bPer = availB / active.length; active.forEach(t => sHold[t.symbol] = (sHold[t.symbol] || 0) + (bPer / (fAssets[t.symbol].price * 1000))); sLoan += availB; 
+                }
+            }
+
+            let totalV = 0; Object.keys(sHold).forEach(s => { if(fAssets[s]) totalV += sHold[s] * 1000 * fAssets[s].price; });
+            let hStr = simTargets.map(t => `<span style="color:var(--cyan);">${t.symbol}</span>: ${(sHold[t.symbol]||0).toFixed(1)}${(sHold[t.symbol]||0)>=t.target?'<span style="color:var(--green);font-size:12px;">(達)</span>':''}`).join('<br>');
+            resultHTML += `<tr><td>第 ${years} 年</td><td style="color:var(--yellow);text-align:left;">${hStr}</td><td>$${Math.round(sLoan).toLocaleString()}</td><td>${sLoan>0?Math.round(totalV/sLoan*100):'∞'}%</td></tr>`;
+        }
+        
+        resultHTML += "</table>";
+        let resultDiv = document.getElementById('simResult');
+        if (years >= 50) { resultDiv.innerHTML = `<h3 class="msg" style="color:#ff3333;">⚠️ 演算中止：由於缺乏足夠的現金活水（每年投入本金過低），經過 50 年仍無法完成所有目標。<br><span style="font-size:16px; color:#aaa;">請試著將上方輸入框留空，讓 AI 為您反推達標所需的金額！</span></h3>` + resultHTML; } 
+        else {
+            let aiPrefix = isAutoMode ? `✨ <b style="color:var(--magenta);">AI 已為您反推出最佳解！若要 10 年內達標，每年需加碼 $${finalCash.toLocaleString()}</b><br><br>` : "";
+            resultDiv.innerHTML = `<h3 class="msg" style="color:var(--cyan);">${aiPrefix}🚀 演算完成：預估還需 <span style="color:var(--yellow); font-size:28px;">${years}</span> 年可全數達標！<br><span style="font-size:16px; color:#aaa; font-weight:normal; margin-top:8px; display:inline-block;">( 期間額外投入總本金：<b style="color:var(--green);">$${totalExtraCash.toLocaleString()}</b> )</span></h3>` + resultHTML;
+        }
+    }
+
+    // 啟動系統
+    initApp();
+</script>
+
+</body>
+</html>
